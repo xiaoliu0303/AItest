@@ -1,0 +1,105 @@
+/* admin.css — 管理后台额外样式 */
+
+.admin-layout {
+    display: flex;
+    gap: 24px;
+    min-height: calc(100vh - 60px);
+}
+
+.admin-sidebar {
+    width: 220px;
+    background: var(--white);
+    border-right: 1px solid var(--gray-200);
+    padding: 16px 0;
+    flex-shrink: 0;
+}
+
+.admin-sidebar a {
+    display: block;
+    padding: 10px 24px;
+    color: var(--gray-800);
+    font-size: 0.9rem;
+    transition: var(--transition);
+}
+
+.admin-sidebar a:hover,
+.admin-sidebar a.active {
+    background: var(--primary-light);
+    color: var(--primary);
+    text-decoration: none;
+    font-weight: 500;
+}
+
+.admin-content {
+    flex: 1;
+    padding: 24px;
+    min-width: 0;
+}
+
+.admin-content .page-title {
+    font-size: 1.5rem;
+    font-weight: 600;
+    margin-bottom: 24px;
+}
+
+/* Inline seat list */
+.seat-inline-list {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+}
+
+.seat-inline-tag {
+    padding: 4px 10px;
+    background: var(--gray-100);
+    border-radius: 4px;
+    font-size: 0.8rem;
+}
+
+/* Action column */
+.actions-cell {
+    display: flex;
+    gap: 6px;
+}
+
+/* Pagination */
+.pagination {
+    display: flex;
+    gap: 8px;
+    justify-content: center;
+    align-items: center;
+    margin-top: 20px;
+}
+
+.pagination button {
+    padding: 8px 14px;
+    border: 1px solid var(--gray-300);
+    background: var(--white);
+    border-radius: var(--radius);
+    cursor: pointer;
+    font-size: 0.85rem;
+    transition: var(--transition);
+}
+
+.pagination button:hover:not(:disabled) {
+    border-color: var(--primary);
+    color: var(--primary);
+}
+
+.pagination button:disabled {
+    opacity: 0.4;
+    cursor: default;
+}
+
+.pagination button.active {
+    background: var(--primary);
+    color: var(--white);
+    border-color: var(--primary);
+}
+
+@media (max-width: 768px) {
+    .admin-layout { flex-direction: column; }
+    .admin-sidebar { width: 100%; border-right: none; border-bottom: 1px solid var(--gray-200); }
+    .admin-sidebar { display: flex; overflow-x: auto; padding: 8px 12px; gap: 4px; }
+    .admin-sidebar a { white-space: nowrap; padding: 8px 14px; }
+}

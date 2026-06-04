@@ -1,0 +1,170 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>自习室管理 - 自习室预约系统</title>
+    <link rel="stylesheet" href="/css/common.css">
+    <link rel="stylesheet" href="/css/admin.css">
+</head>
+<body>
+
+<div data-navbar></div>
+
+<div class="admin-layout">
+    <div class="admin-sidebar">
+        <a href="/pages/admin/dashboard.html">📊 仪表盘</a>
+        <a href="/pages/admin/rooms.html" class="active">🏢 自习室管理</a>
+        <a href="/pages/admin/bookings.html">📑 预约管理</a>
+    </div>
+
+    <div class="admin-content">
+        <div class="flex-between mb-2">
+            <h1 class="page-title" style="margin-bottom:0;">🏢 自习室管理</h1>
+            <button class="btn btn-primary" onclick="showRoomForm()">➕ 添加自习室</button>
+        </div>
+
+        <div class="table-container">
+            <table>
+                <thead>
+                    <tr>
+                        <th>ID</th><th>名称</th><th>位置</th><th>容量</th><th>状态</th><th>创建时间</th><th>操作</th>
+                    </tr>
+                </thead>
+                <tbody id="roomTableBody">
+                    <tr><td colspan="7" class="loading">加载中...</td></tr>
+                </tbody>
+            </table>
+        </div>
+    </div>
+</div>
+
+<script src="/js/api.js"></script>
+<script src="/js/utils.js"></script>
+<script>
+(function() {
+    'use strict';
+    Api.requireAdmin();
+
+    function loadRooms() {
+        Api.get('/api/rooms?page=1&size=50')
+            .then(function(res) {
+                var tbody = document.getElementById('roomTableBody');
+                if (!res.data || res.data.length === 0) {
+                    tbody.innerHTML = '<tr><td colspan="7" class="text-center">暂无自习室</td></tr>';
+                } else {
+                    tbody.innerHTML = res.data.map(function(r) {
+                        return '<tr>' +
+                            '<td>' + r.id + '</td>' +
+                            '<td>' + Utils.escapeHtml(r.name) + '</td>' +
+                            '<td>' + Utils.escapeHtml(r.location || '-') + '</td>' +
+                            '<td>' + r.capacity + '</td>' +
+                            '<td>' + (r.status === 1 ? '<span class="badge badge-green">开放</span>' : '<span class="badge badge-red">关闭</span>') + '</td>' +
+                            '<td>' + Utils.formatDateTime(r.createTime) + '</td>' +
+                            '<td class="actions-cell">' +
+                            '  <button class="btn btn-outline btn-sm" onclick="editRoom(' + r.id + ', \'' + Utils.escapeHtml(r.name) + '\', \'' + Utils.escapeHtml(r.location || '') + '\', \'' + Utils.escapeHtml(r.description || '') + '\', ' + r.capacity + ', ' + r.status + ')">✏️ 编辑</button>' +
+                            '  <button class="btn btn-outline btn-sm" onclick="showSeatModal(' + r.id + ', \'' + Utils.escapeHtml(r.name) + '\')">🪑 座位</button>' +
+                            '  <button class="btn btn-danger btn-sm" onclick="deleteRoom(' + r.id + ')">🗑️ 删除</button>' +
+                            '</td>' +
+                            '</tr>';
+                    }).join('');
+                }
+            });
+    }
+
+    window.showRoomForm = function(editData) {
+        var isEdit = !!editData;
+        var title = isEdit ? '编辑自习室' : '添加自习室';
+        var formHtml =
+            '<div class="form-group"><label class="form-label">名称</label><input class="form-control" id="roomName" value="' + (editData ? Utils.escapeHtml(editData.name) : '') + '"></div>' +
+            '<div class="form-group"><label class="form-label">位置</label><input class="form-control" id="roomLocation" value="' + (editData ? Utils.escapeHtml(editData.location) : '') + '"></div>' +
+            '<div class="form-group"><label class="form-label">描述</label><textarea class="form-control" id="roomDesc" rows="3">' + (editData ? Utils.escapeHtml(editData.description) : '') + '</textarea></div>' +
+            '<div class="form-group"><label class="form-label">容量</label><input type="number" class="form-control" id="roomCapacity" value="' + (editData ? editData.capacity : '20') + '"></div>' +
+            '<div class="form-group"><label class="form-label">状态</label><select class="form-control" id="roomStatus"><option value="1" ' + (!editData || editData.status === 1 ? 'selected' : '') + '>开放</option><option value="0" ' + (editData && editData.status === 0 ? 'selected' : '') + '>关闭</option></select></div>';
+
+        Utils.showModal(title, formHtml, function() {
+            var data = {
+                name: document.getElementById('roomName').value.trim(),
+                location: document.getElementById('roomLocation').value.trim(),
+                description: document.getElementById('roomDesc').value.trim(),
+                capacity: parseInt(document.getElementById('roomCapacity').value) || 0,
+                status: parseInt(document.getElementById('roomStatus').value)
+            };
+            if (!data.name) { Utils.showToast('名称不能为空', 'warning'); return; }
+
+            var promise = isEdit ? Api.put('/api/rooms/' + editData.id, data) : Api.post('/api/rooms', data);
+            promise.then(function() {
+                Utils.showToast(isEdit ? '更新成功' : '创建成功', 'success');
+                loadRooms();
+            }).catch(function(err) { Utils.showToast(err.message, 'error'); });
+        }, isEdit ? '保存' : '添加');
+    };
+
+    window.editRoom = function(id, name, location, description, capacity, status) {
+        showRoomForm({ id: id, name: name, location: location, description: description, capacity: capacity, status: status });
+    };
+
+    window.deleteRoom = function(id) {
+        Utils.showModal('确认删除', '<p>删除自习室将同时删除所有座位和相关预约。确定继续？</p>', function() {
+            Api.del('/api/rooms/' + id)
+                .then(function() {
+                    Utils.showToast('已删除', 'success');
+                    loadRooms();
+                }).catch(function(err) { Utils.showToast(err.message, 'error'); });
+        });
+    };
+
+    window.showSeatModal = function(roomId, roomName) {
+        // Load current seats
+        Api.get('/api/rooms/' + roomId + '/seats')
+            .then(function(res) {
+                var seats = res.data || [];
+                var seatsHtml = seats.length === 0
+                    ? '<p style="color:var(--gray-500);">暂无座位</p>'
+                    : '<div class="seat-inline-list mb-2">' +
+                      seats.map(function(s) {
+                          var statusClass = s.status === 0 ? 'style="background:#fee2e2;"' : '';
+                          return '<span class="seat-inline-tag" ' + statusClass + '>' +
+                              Utils.escapeHtml(s.seatNumber) +
+                              (s.status === 0 ? ' 🔧' : '') +
+                              ' <a href="javascript:void(0)" onclick="toggleSeatStatus(' + s.id + ', ' + s.status + ')" style="font-size:0.7rem;">[' + (s.status === 1 ? '维护' : '恢复') + ']</a>' +
+                              '</span>';
+                      }).join('') +
+                      '</div>';
+
+                var formHtml = seatsHtml +
+                    '<hr style="margin:12px 0;border:0;border-top:1px solid var(--gray-200);">' +
+                    '<div class="form-group"><label class="form-label">批量添加座位</label></div>' +
+                    '<div class="flex-center gap-2">' +
+                    '  <input class="form-control" id="seatPrefix" placeholder="前缀(如A-)" style="width:100px;">' +
+                    '  <input type="number" class="form-control" id="seatCount" value="5" min="1" max="50" style="width:80px;">' +
+                    '  <span style="color:var(--gray-600);font-size:0.85rem;">个座位</span>' +
+                    '</div>';
+
+                Utils.showModal('🪑 ' + Utils.escapeHtml(roomName) + ' - 座位管理', formHtml, function() {
+                    var count = parseInt(document.getElementById('seatCount').value) || 5;
+                    var prefix = document.getElementById('seatPrefix').value.trim();
+                    Api.post('/api/rooms/' + roomId + '/seats', { count: count, prefix: prefix })
+                        .then(function() {
+                            Utils.showToast('座位已添加', 'success');
+                            loadRooms();
+                        }).catch(function(err) { Utils.showToast(err.message, 'error'); });
+                }, '添加座位');
+            });
+    };
+
+    window.toggleSeatStatus = function(seatId, currentStatus) {
+        var newStatus = currentStatus === 1 ? 0 : 1;
+        Api.put('/api/seats/' + seatId, { status: newStatus })
+            .then(function() {
+                Utils.showToast('座位状态已更新', 'success');
+                // Close and reopen modal would be ideal, but for simplicity just reload
+                loadRooms();
+            }).catch(function(err) { Utils.showToast(err.message, 'error'); });
+    };
+
+    loadRooms();
+})();
+</script>
+</body>
+</html>

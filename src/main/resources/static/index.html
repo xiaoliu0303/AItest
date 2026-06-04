@@ -1,0 +1,104 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>自习室浏览 - 自习室预约系统</title>
+    <link rel="stylesheet" href="/css/common.css">
+    <link rel="stylesheet" href="/css/main.css">
+</head>
+<body>
+
+<!-- Navigation bar placeholder -->
+<div data-navbar></div>
+
+<!-- Hero -->
+<div class="page-header">
+    <h1>📚 找到属于你的学习空间</h1>
+    <p>浏览自习室，选择座位，高效学习每一天</p>
+</div>
+
+<div class="container">
+    <!-- Room Grid -->
+    <div id="roomGrid" class="grid-4">
+        <div class="loading" style="grid-column:1/-1;">加载中...</div>
+    </div>
+
+    <!-- Pagination -->
+    <div id="pagination"></div>
+</div>
+
+<script src="/js/api.js"></script>
+<script src="/js/utils.js"></script>
+<script>
+(function() {
+    'use strict';
+
+    var currentPage = 1;
+    var pageSize = 12;
+
+    function loadRooms(page) {
+        page = page || 1;
+        currentPage = page;
+
+        Api.get('/api/rooms?page=' + page + '&size=' + pageSize)
+            .then(function(res) {
+                renderRooms(res.data);
+                var totalPages = Math.ceil(res.total / pageSize);
+                Utils.renderPagination(
+                    document.getElementById('pagination'),
+                    currentPage,
+                    totalPages,
+                    function(p) { loadRooms(p); }
+                );
+            })
+            .catch(function(err) {
+                document.getElementById('roomGrid').innerHTML =
+                    '<div class="empty-state" style="grid-column:1/-1;">' +
+                    '<div class="icon">⚠️</div>' +
+                    '<p>加载失败: ' + Utils.escapeHtml(err.message) + '</p>' +
+                    '</div>';
+            });
+    }
+
+    function renderRooms(rooms) {
+        var grid = document.getElementById('roomGrid');
+
+        if (!rooms || rooms.length === 0) {
+            grid.innerHTML = '<div class="empty-state" style="grid-column:1/-1;"><div class="icon">🏢</div><p>暂无可用自习室</p></div>';
+            return;
+        }
+
+        var icons = ['📖', '💻', '📝', '🔬', '🎓', '📊', '💡', '🖥️'];
+
+        grid.innerHTML = rooms.map(function(room, i) {
+            var seatsText = room.availableSeats > 0
+                ? '空闲 ' + room.availableSeats + ' / ' + room.capacity + ' 座'
+                : '已满';
+
+            return '<div class="card room-card" onclick="window.location.href=\'/pages/room-detail.html?roomId=' + room.id + '\'">' +
+                '<div class="room-image" style="background:linear-gradient(135deg,' +
+                'hsl(' + (i * 60 % 360) + ',70%,55%),' +
+                'hsl(' + ((i * 60 + 30) % 360) + ',60%,45%))">' +
+                (icons[i % icons.length]) +
+                '</div>' +
+                '<div class="card-title">' + Utils.escapeHtml(room.name) + '</div>' +
+                '<div class="room-meta">' +
+                '  <span>📍 ' + Utils.escapeHtml(room.location || '未指定位置') + '</span>' +
+                '  <span>🪑 ' + seatsText + '</span>' +
+                '</div>' +
+                '<p class="card-text" style="margin-top:8px;">' +
+                (room.description ? Utils.escapeHtml(room.description.substring(0, 60)) : '暂无描述') +
+                '</p>' +
+                '<button class="btn btn-primary">查看详情 →</button>' +
+                '</div>';
+        }).join('');
+    }
+
+    // Initialize
+    Api.requireAuth();
+    loadRooms();
+})();
+</script>
+</body>
+</html>

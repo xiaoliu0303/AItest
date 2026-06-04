@@ -1,0 +1,121 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>预约管理 - 自习室预约系统</title>
+    <link rel="stylesheet" href="/css/common.css">
+    <link rel="stylesheet" href="/css/admin.css">
+</head>
+<body>
+
+<div data-navbar></div>
+
+<div class="admin-layout">
+    <div class="admin-sidebar">
+        <a href="/pages/admin/dashboard.html">📊 仪表盘</a>
+        <a href="/pages/admin/rooms.html">🏢 自习室管理</a>
+        <a href="/pages/admin/bookings.html" class="active">📑 预约管理</a>
+    </div>
+
+    <div class="admin-content">
+        <h1 class="page-title">📑 预约管理</h1>
+
+        <!-- Filters -->
+        <div class="filter-bar" id="filterBar">
+            <select class="form-control" id="filterStatus" style="width:140px;">
+                <option value="">全部状态</option>
+                <option value="CONFIRMED">已确认</option>
+                <option value="CHECKED_IN">已签到</option>
+                <option value="COMPLETED">已完成</option>
+                <option value="CANCELLED">已取消</option>
+            </select>
+            <input type="date" class="form-control" id="filterDate" style="width:160px;" placeholder="按日期筛选">
+            <button class="btn btn-outline btn-sm" id="clearFilterBtn">清除筛选</button>
+        </div>
+
+        <div class="table-container">
+            <table>
+                <thead>
+                    <tr>
+                        <th>ID</th><th>用户</th><th>自习室</th><th>座位</th><th>日期</th><th>时段</th><th>状态</th><th>操作</th>
+                    </tr>
+                </thead>
+                <tbody id="bookingTableBody">
+                    <tr><td colspan="8" class="loading">加载中...</td></tr>
+                </tbody>
+            </table>
+        </div>
+        <div id="pagination"></div>
+    </div>
+</div>
+
+<script src="/js/api.js"></script>
+<script src="/js/utils.js"></script>
+<script>
+(function() {
+    'use strict';
+    Api.requireAdmin();
+
+    var page = 1;
+
+    function loadBookings(p) {
+        page = p || 1;
+        var status = document.getElementById('filterStatus').value;
+        var date = document.getElementById('filterDate').value;
+
+        var url = '/api/bookings?page=' + page + '&size=10';
+        if (status) url += '&status=' + status;
+        if (date) url += '&bookingDate=' + date;
+
+        Api.get(url)
+            .then(function(res) {
+                var tbody = document.getElementById('bookingTableBody');
+                if (!res.data || res.data.length === 0) {
+                    tbody.innerHTML = '<tr><td colspan="8" class="text-center">暂无预约记录</td></tr>';
+                } else {
+                    tbody.innerHTML = res.data.map(function(b) {
+                        var canCancel = b.status === 'CONFIRMED' || b.status === 'CHECKED_IN';
+                        return '<tr>' +
+                            '<td>' + b.id + '</td>' +
+                            '<td>' + Utils.escapeHtml(b.realName || b.username) + '</td>' +
+                            '<td>' + Utils.escapeHtml(b.roomName) + '</td>' +
+                            '<td>' + Utils.escapeHtml(b.seatNumber) + '</td>' +
+                            '<td>' + b.bookingDate + '</td>' +
+                            '<td>' + Utils.escapeHtml(b.slotName) + '<br><small>' + b.startTime + '-' + b.endTime + '</small></td>' +
+                            '<td>' + Utils.statusBadge(b.status) + '</td>' +
+                            '<td>' +
+                            (canCancel ? '<button class="btn btn-danger btn-sm" onclick="adminCancel(' + b.id + ')">取消</button>' : '-') +
+                            '</td>' +
+                            '</tr>';
+                    }).join('');
+                }
+                var totalPages = Math.ceil(res.total / 10);
+                Utils.renderPagination(document.getElementById('pagination'), page, totalPages, function(p) { loadBookings(p); });
+            });
+    }
+
+    window.adminCancel = function(id) {
+        Utils.showModal('管理员取消预约', '<p>确定要取消该预约吗？</p>', function() {
+            Api.put('/api/bookings/' + id + '/cancel-admin')
+                .then(function() {
+                    Utils.showToast('预约已取消', 'success');
+                    loadBookings(page);
+                }).catch(function(err) { Utils.showToast(err.message, 'error'); });
+        });
+    };
+
+    // Filter events
+    document.getElementById('filterStatus').addEventListener('change', function() { loadBookings(1); });
+    document.getElementById('filterDate').addEventListener('change', function() { loadBookings(1); });
+    document.getElementById('clearFilterBtn').addEventListener('click', function() {
+        document.getElementById('filterStatus').value = '';
+        document.getElementById('filterDate').value = '';
+        loadBookings(1);
+    });
+
+    loadBookings();
+})();
+</script>
+</body>
+</html>

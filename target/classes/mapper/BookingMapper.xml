@@ -1,0 +1,85 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
+        "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.studyroom.booking.mapper.BookingMapper">
+
+    <!-- 防重复预约检查 -->
+    <select id="countActiveBySeatDateSlot" resultType="int">
+        SELECT COUNT(*) FROM booking
+        WHERE seat_id = #{seatId}
+          AND booking_date = #{bookingDate}
+          AND time_slot_id = #{timeSlotId}
+          AND status IN ('CONFIRMED', 'CHECKED_IN')
+    </select>
+
+    <!-- 用户预约列表 -->
+    <select id="selectUserBookings" resultType="com.studyroom.booking.dto.BookingVO">
+        SELECT
+            b.id, b.user_id, b.seat_id, b.room_id, b.time_slot_id,
+            b.booking_date, b.status, b.check_in_time, b.cancel_time, b.create_time,
+            u.username, u.real_name,
+            r.name AS room_name,
+            s.seat_number,
+            ts.slot_name,
+            DATE_FORMAT(ts.start_time, '%H:%i') AS start_time,
+            DATE_FORMAT(ts.end_time, '%H:%i') AS end_time
+        FROM booking b
+        LEFT JOIN user u ON b.user_id = u.id
+        LEFT JOIN room r ON b.room_id = r.id
+        LEFT JOIN seat s ON b.seat_id = s.id
+        LEFT JOIN time_slot ts ON b.time_slot_id = ts.id
+        WHERE b.user_id = #{userId}
+        <if test="status != null and status != ''">
+            AND b.status = #{status}
+        </if>
+        ORDER BY b.booking_date DESC, ts.sort_order ASC
+    </select>
+
+    <!-- 自习室日历查询 -->
+    <select id="selectCalendarByRoomDate" resultType="com.studyroom.booking.dto.BookingVO">
+        SELECT
+            b.id, b.user_id, b.seat_id, b.room_id, b.time_slot_id,
+            b.booking_date, b.status,
+            u.username, u.real_name,
+            s.seat_number,
+            ts.slot_name,
+            DATE_FORMAT(ts.start_time, '%H:%i') AS start_time,
+            DATE_FORMAT(ts.end_time, '%H:%i') AS end_time
+        FROM booking b
+        LEFT JOIN user u ON b.user_id = u.id
+        LEFT JOIN seat s ON b.seat_id = s.id
+        LEFT JOIN time_slot ts ON b.time_slot_id = ts.id
+        WHERE b.room_id = #{roomId}
+          AND b.booking_date = #{bookingDate}
+          AND b.status IN ('CONFIRMED', 'CHECKED_IN')
+    </select>
+
+    <!-- 管理员查询所有预约 -->
+    <select id="selectAllBookings" resultType="com.studyroom.booking.dto.BookingVO">
+        SELECT
+            b.id, b.user_id, b.seat_id, b.room_id, b.time_slot_id,
+            b.booking_date, b.status, b.check_in_time, b.cancel_time, b.create_time,
+            u.username, u.real_name,
+            r.name AS room_name,
+            s.seat_number,
+            ts.slot_name,
+            DATE_FORMAT(ts.start_time, '%H:%i') AS start_time,
+            DATE_FORMAT(ts.end_time, '%H:%i') AS end_time
+        FROM booking b
+        LEFT JOIN user u ON b.user_id = u.id
+        LEFT JOIN room r ON b.room_id = r.id
+        LEFT JOIN seat s ON b.seat_id = s.id
+        LEFT JOIN time_slot ts ON b.time_slot_id = ts.id
+        WHERE 1 = 1
+        <if test="roomId != null">
+            AND b.room_id = #{roomId}
+        </if>
+        <if test="status != null and status != ''">
+            AND b.status = #{status}
+        </if>
+        <if test="bookingDate != null">
+            AND b.booking_date = #{bookingDate}
+        </if>
+        ORDER BY b.booking_date DESC, ts.sort_order ASC
+    </select>
+</mapper>

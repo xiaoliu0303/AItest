@@ -1,0 +1,134 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>管理仪表盘 - 自习室预约系统</title>
+    <link rel="stylesheet" href="/css/common.css">
+    <link rel="stylesheet" href="/css/admin.css">
+</head>
+<body>
+
+<div data-navbar></div>
+
+<div class="admin-layout">
+    <!-- Sidebar -->
+    <div class="admin-sidebar">
+        <a href="/pages/admin/dashboard.html" class="active">📊 仪表盘</a>
+        <a href="/pages/admin/rooms.html">🏢 自习室管理</a>
+        <a href="/pages/admin/bookings.html">📑 预约管理</a>
+    </div>
+
+    <!-- Content -->
+    <div class="admin-content">
+        <h1 class="page-title">📊 管理仪表盘</h1>
+
+        <div class="grid-4 mb-3" id="statCards">
+            <div class="stat-card">
+                <div class="stat-value">-</div>
+                <div class="stat-label">总用户数</div>
+            </div>
+            <div class="stat-card">
+                <div class="stat-value">-</div>
+                <div class="stat-label">自习室数</div>
+            </div>
+            <div class="stat-card">
+                <div class="stat-value">-</div>
+                <div class="stat-label">总座位数</div>
+            </div>
+            <div class="stat-card">
+                <div class="stat-value">-</div>
+                <div class="stat-label">今日预约</div>
+            </div>
+        </div>
+
+        <!-- User list -->
+        <div class="card">
+            <div class="flex-between mb-2">
+                <h3>👥 用户列表</h3>
+            </div>
+            <div class="table-container">
+                <table>
+                    <thead>
+                        <tr>
+                            <th>ID</th>
+                            <th>用户名</th>
+                            <th>真实姓名</th>
+                            <th>角色</th>
+                            <th>状态</th>
+                            <th>注册时间</th>
+                            <th>操作</th>
+                        </tr>
+                    </thead>
+                    <tbody id="userTableBody">
+                        <tr><td colspan="7" class="loading">加载中...</td></tr>
+                    </tbody>
+                </table>
+            </div>
+            <div id="userPagination"></div>
+        </div>
+    </div>
+</div>
+
+<script src="/js/api.js"></script>
+<script src="/js/utils.js"></script>
+<script>
+(function() {
+    'use strict';
+    Api.requireAdmin();
+
+    // Load stats
+    Api.get('/api/admin/statistics')
+        .then(function(res) {
+            var stats = res.data;
+            var cards = document.querySelectorAll('.stat-value');
+            cards[0].textContent = stats.totalUsers || 0;
+            cards[1].textContent = stats.totalRooms || 0;
+            cards[2].textContent = stats.totalSeats || 0;
+            cards[3].textContent = stats.todayBookings || 0;
+        })
+        .catch(function(err) { Utils.showToast('加载统计数据失败', 'error'); });
+
+    // Load users
+    var userPage = 1;
+    function loadUsers(page) {
+        userPage = page || 1;
+        Api.get('/api/admin/users?page=' + userPage + '&size=10')
+            .then(function(res) {
+                var tbody = document.getElementById('userTableBody');
+                if (!res.data || res.data.length === 0) {
+                    tbody.innerHTML = '<tr><td colspan="7" class="text-center">暂无用户</td></tr>';
+                } else {
+                    tbody.innerHTML = res.data.map(function(u) {
+                        return '<tr>' +
+                            '<td>' + u.id + '</td>' +
+                            '<td>' + Utils.escapeHtml(u.username) + '</td>' +
+                            '<td>' + Utils.escapeHtml(u.realName || '-') + '</td>' +
+                            '<td>' + (u.role === 'ADMIN' ? '<span class="badge badge-orange">管理员</span>' : '<span class="badge badge-blue">用户</span>') + '</td>' +
+                            '<td>' + (u.status === 1 ? '<span class="badge badge-green">正常</span>' : '<span class="badge badge-red">禁用</span>') + '</td>' +
+                            '<td>' + Utils.formatDateTime(u.createTime) + '</td>' +
+                            '<td>' + (u.role !== 'ADMIN' ? '<button class="btn btn-danger btn-sm" onclick="deleteUser(' + u.id + ')">删除</button>' : '-') + '</td>' +
+                            '</tr>';
+                    }).join('');
+                }
+                var totalPages = Math.ceil(res.total / 10);
+                Utils.renderPagination(document.getElementById('userPagination'), userPage, totalPages, function(p) { loadUsers(p); });
+            });
+    }
+
+    window.deleteUser = function(id) {
+        Utils.showModal('确认删除', '<p>确定要删除该用户吗？此操作不可恢复。</p>', function() {
+            Api.del('/api/admin/users/' + id)
+                .then(function() {
+                    Utils.showToast('用户已删除', 'success');
+                    loadUsers(userPage);
+                })
+                .catch(function(err) { Utils.showToast(err.message, 'error'); });
+        });
+    };
+
+    loadUsers();
+})();
+</script>
+</body>
+</html>

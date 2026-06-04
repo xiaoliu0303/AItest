@@ -1,0 +1,259 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>座位选择 - 自习室预约系统</title>
+    <link rel="stylesheet" href="/css/common.css">
+    <link rel="stylesheet" href="/css/main.css">
+</head>
+<body>
+
+<div data-navbar></div>
+
+<div class="container">
+    <!-- Room info -->
+    <div id="roomInfo" class="mb-3">
+        <div class="loading">加载自习室信息...</div>
+    </div>
+
+    <!-- Booking panel -->
+    <div class="booking-panel" id="bookingPanel">
+        <div class="info-row">
+            <div>
+                <label>📅 日期</label>
+                <input type="date" id="datePicker" class="date-picker">
+            </div>
+            <div style="flex:1;">
+                <label>⏰ 时段</label>
+                <div class="slot-selector" id="slotSelector">
+                    <div class="loading">加载时段...</div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Legend -->
+    <div class="legend">
+        <span><span class="legend-dot" style="background:#d1fae5;border:1px solid #6ee7b7;"></span> 可预约</span>
+        <span><span class="legend-dot" style="background:#fee2e2;border:1px solid #fca5a5;"></span> 已预约</span>
+        <span><span class="legend-dot" style="background:#f3f4f6;border:1px solid #d1d5db;"></span> 维护中</span>
+        <span><span class="legend-dot" style="background:#dbeafe;border:1px solid #93c5fd;"></span> 已选中</span>
+    </div>
+
+    <!-- Seat grid -->
+    <div id="seatGrid" class="mb-3">
+        <div class="loading">请选择日期和时段查看座位</div>
+    </div>
+
+    <!-- Book button -->
+    <div class="text-center mb-3" id="bookBtnContainer" style="display:none;">
+        <button class="btn btn-primary btn-lg" id="bookBtn" onclick="RoomDetail.book()">
+            📌 预约选中座位
+        </button>
+    </div>
+</div>
+
+<script src="/js/api.js"></script>
+<script src="/js/utils.js"></script>
+<script>
+var RoomDetail = (function() {
+    'use strict';
+
+    var roomId;
+    var seats = [];
+    var timeSlots = [];
+    var selectedSlotId = null;
+    var selectedSeatId = null;
+    var selectedSeatNumber = null;
+
+    function init() {
+        Api.requireAuth();
+
+        roomId = Utils.getQueryParam('roomId');
+        if (!roomId) {
+            Utils.showToast('缺少自习室ID参数', 'error');
+            window.location.href = '/index.html';
+            return;
+        }
+
+        // Set date picker to today
+        var dp = document.getElementById('datePicker');
+        dp.value = Utils.todayStr();
+        dp.min = Utils.todayStr();
+        dp.addEventListener('change', loadSeats);
+
+        loadRoomInfo();
+        loadTimeSlots();
+    }
+
+    function loadRoomInfo() {
+        Api.get('/api/rooms/' + roomId)
+            .then(function(res) {
+                var room = res.data;
+                document.getElementById('roomInfo').innerHTML =
+                    '<h1>' + Utils.escapeHtml(room.name) + '</h1>' +
+                    '<p style="color:var(--gray-600);">📍 ' + Utils.escapeHtml(room.location || '未指定') +
+                    ' | 🪑 容量 ' + room.capacity + ' 座 | ' +
+                    (room.status === 0 ? '🔴 已关闭' : '🟢 开放中') + '</p>' +
+                    (room.description ? '<p style="margin-top:8px;">' + Utils.escapeHtml(room.description) + '</p>' : '');
+            })
+            .catch(function(err) {
+                document.getElementById('roomInfo').innerHTML =
+                    '<div class="empty-state"><p>加载失败: ' + Utils.escapeHtml(err.message) + '</p></div>';
+            });
+    }
+
+    function loadTimeSlots() {
+        Api.get('/api/timeslots')
+            .then(function(res) {
+                timeSlots = res.data || [];
+                renderSlotSelector();
+                if (timeSlots.length > 0) {
+                    selectedSlotId = timeSlots[0].id;
+                    loadSeats();
+                }
+            })
+            .catch(function(err) {
+                document.getElementById('slotSelector').innerHTML =
+                    '<span style="color:var(--danger);">加载时段失败</span>';
+            });
+    }
+
+    function renderSlotSelector() {
+        var html = '';
+        timeSlots.forEach(function(slot) {
+            var isActive = slot.id === selectedSlotId;
+            html += '<div class="slot-chip' + (isActive ? ' active' : '') + '" ' +
+                    'data-slot-id="' + slot.id + '" ' +
+                    'onclick="RoomDetail.selectSlot(' + slot.id + ')">' +
+                    Utils.escapeHtml(slot.slotName) + '<br>' +
+                    '<small>' + slot.startTime + '-' + slot.endTime + '</small>' +
+                    '</div>';
+        });
+        document.getElementById('slotSelector').innerHTML = html;
+    }
+
+    function selectSlot(slotId) {
+        selectedSlotId = slotId;
+        renderSlotSelector();
+        loadSeats();
+    }
+
+    function loadSeats() {
+        var date = document.getElementById('datePicker').value;
+        if (!date || !selectedSlotId) return;
+
+        document.getElementById('seatGrid').innerHTML = '<div class="loading">加载座位...</div>';
+        document.getElementById('bookBtnContainer').style.display = 'none';
+        selectedSeatId = null;
+
+        var url = '/api/rooms/' + roomId + '/seats?date=' + date + '&timeSlotId=' + selectedSlotId;
+        Api.get(url)
+            .then(function(res) {
+                seats = res.data || [];
+                renderSeats();
+            })
+            .catch(function(err) {
+                document.getElementById('seatGrid').innerHTML =
+                    '<div class="empty-state"><p>加载座位失败: ' + Utils.escapeHtml(err.message) + '</p></div>';
+            });
+    }
+
+    function renderSeats() {
+        if (seats.length === 0) {
+            document.getElementById('seatGrid').innerHTML =
+                '<div class="empty-state"><div class="icon">🪑</div><p>该自习室暂无座位</p></div>';
+            return;
+        }
+
+        var cols = Math.min(seats.length, 5);
+        var html = '<div class="seat-grid" style="grid-template-columns:repeat(' + cols + ',1fr);">';
+
+        seats.forEach(function(seat) {
+            var cssClass = 'seat-item ';
+            var clickHandler = '';
+            var label = Utils.escapeHtml(seat.seatNumber);
+
+            if (seat.status === 0) {
+                cssClass += 'seat-maintenance';
+                label += '<br><small>维护中</small>';
+            } else if (seat.bookingStatus === 'BOOKED') {
+                cssClass += 'seat-booked';
+                label += '<br><small>已预约</small>';
+            } else {
+                cssClass += 'seat-available';
+                if (seat.id === selectedSeatId) {
+                    cssClass += ' seat-selected';
+                }
+                clickHandler = 'onclick="RoomDetail.selectSeat(' + seat.id + ', \'' +
+                    Utils.escapeHtml(seat.seatNumber) + '\')"';
+            }
+
+            html += '<div class="' + cssClass + '" ' + clickHandler + '>' + label + '</div>';
+        });
+
+        html += '</div>';
+        document.getElementById('seatGrid').innerHTML = html;
+    }
+
+    function selectSeat(seatId, seatNumber) {
+        selectedSeatId = seatId;
+        selectedSeatNumber = seatNumber;
+        renderSeats();
+        document.getElementById('bookBtnContainer').style.display = 'block';
+    }
+
+    function book() {
+        if (!selectedSeatId) {
+            Utils.showToast('请先选择一个座位', 'warning');
+            return;
+        }
+
+        var date = document.getElementById('datePicker').value;
+        if (!date) {
+            Utils.showToast('请选择日期', 'warning');
+            return;
+        }
+
+        var slot = timeSlots.find(function(s) { return s.id === selectedSlotId; });
+        var slotName = slot ? slot.slotName + ' (' + slot.startTime + '-' + slot.endTime + ')' : '';
+
+        Utils.showModal('确认预约',
+            '<p>自习室: <strong>' + (document.querySelector('#roomInfo h1') ? document.querySelector('#roomInfo h1').textContent : '') + '</strong></p>' +
+            '<p>座位号: <strong>' + Utils.escapeHtml(selectedSeatNumber) + '</strong></p>' +
+            '<p>日期: <strong>' + date + '</strong></p>' +
+            '<p>时段: <strong>' + Utils.escapeHtml(slotName) + '</strong></p>',
+            function() {
+                Api.post('/api/bookings', {
+                    seatId: selectedSeatId,
+                    roomId: parseInt(roomId),
+                    timeSlotId: selectedSlotId,
+                    bookingDate: date
+                })
+                .then(function() {
+                    Utils.showToast('预约成功！', 'success');
+                    selectedSeatId = null;
+                    document.getElementById('bookBtnContainer').style.display = 'none';
+                    loadSeats();
+                })
+                .catch(function(err) {
+                    Utils.showToast(err.message || '预约失败', 'error');
+                });
+            },
+            '确认预约'
+        );
+    }
+
+    // Initialize on DOM ready
+    document.addEventListener('DOMContentLoaded', init);
+
+    return {
+        selectSlot: selectSlot,
+        selectSeat: selectSeat,
+        book: book
+    };
+})();
+</script>
+</body>
+</html>

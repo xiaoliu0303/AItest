@@ -1,0 +1,126 @@
+/* main.css — 首页自习室卡片、房间详情额外样式 */
+
+/* Room card */
+.room-card {
+    cursor: pointer;
+    overflow: hidden;
+}
+
+.room-card .room-image {
+    height: 160px;
+    background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    color: var(--white);
+    font-size: 2.5rem;
+    margin: -24px -24px 16px -24px;
+}
+
+.room-card .room-meta {
+    display: flex;
+    gap: 16px;
+    margin: 8px 0;
+}
+
+.room-card .room-meta span {
+    font-size: 0.85rem;
+    color: var(--gray-600);
+}
+
+.room-card .btn {
+    margin-top: 12px;
+    width: 100%;
+}
+
+/* Booking info panel */
+.booking-panel {
+    background: var(--white);
+    border-radius: var(--radius);
+    box-shadow: var(--shadow);
+    padding: 20px;
+    margin-bottom: 20px;
+}
+
+.booking-panel .info-row {
+    display: flex;
+    align-items: center;
+    gap: 24px;
+    flex-wrap: wrap;
+}
+
+.booking-panel label {
+    font-weight: 600;
+    font-size: 0.85rem;
+    color: var(--gray-600);
+    margin-right: 8px;
+}
+
+/* Booking card */
+.booking-card {
+    background: var(--white);
+    border-radius: var(--radius);
+    box-shadow: var(--shadow);
+    padding: 20px;
+    margin-bottom: 12px;
+}
+
+.booking-card .booking-header {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    margin-bottom: 12px;
+}
+
+.booking-card .booking-body {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+    gap: 12px;
+}
+
+.booking-card .booking-actions {
+    margin-top: 12px;
+    display: flex;
+    gap: 8px;
+    justify-content: flex-end;
+}
+
+/* Time slot selector */
+.slot-selector {
+    display: flex;
+    gap: 8px;
+}
+
+.slot-chip {
+    padding: 8px 16px;
+    border: 1px solid var(--gray-300);
+    border-radius: 20px;
+    cursor: pointer;
+    font-size: 0.85rem;
+    transition: var(--transition);
+    background: var(--white);
+}
+
+.slot-chip:hover { border-color: var(--primary); color: var(--primary); }
+.slot-chip.active {
+    background: var(--primary);
+    color: var(--white);
+    border-color: var(--primary);
+}
+
+/* Legend */
+.legend {
+    display: flex;
+    gap: 16px;
+    align-items: center;
+    margin-bottom: 16px;
+    font-size: 0.85rem;
+}
+
+.legend-dot {
+    width: 12px;
+    height: 12px;
+    border-radius: 3px;
+    display: inline-block;
+    margin-right: 6px;
+}

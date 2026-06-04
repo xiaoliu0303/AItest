@@ -1,0 +1,79 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>登录 - 自习室预约系统</title>
+    <link rel="stylesheet" href="/css/common.css">
+</head>
+<body class="auth-page">
+
+<div class="auth-card">
+    <h2>📚 自习室预约系统</h2>
+    <p class="text-center" style="color:var(--gray-600);margin-bottom:24px;">登录您的账户</p>
+
+    <form id="loginForm">
+        <div class="form-group">
+            <label class="form-label" for="username">用户名</label>
+            <input type="text" id="username" class="form-control" placeholder="请输入用户名" required autofocus>
+        </div>
+        <div class="form-group">
+            <label class="form-label" for="password">密码</label>
+            <input type="password" id="password" class="form-control" placeholder="请输入密码" required>
+        </div>
+        <button type="submit" class="btn btn-primary w-full btn-lg" id="loginBtn">登 录</button>
+    </form>
+
+    <div class="form-footer">
+        还没有账号？<a href="/register.html">立即注册</a>
+    </div>
+</div>
+
+<script src="/js/api.js"></script>
+<script src="/js/utils.js"></script>
+<script>
+document.getElementById('loginForm').addEventListener('submit', function(e) {
+    e.preventDefault();
+
+    var username = document.getElementById('username').value.trim();
+    var password = document.getElementById('password').value;
+
+    if (!username || !password) {
+        Utils.showToast('请输入用户名和密码', 'warning');
+        return;
+    }
+
+    var btn = document.getElementById('loginBtn');
+    btn.disabled = true;
+    btn.textContent = '登录中...';
+
+    Api.post('/api/auth/login', { username: username, password: password })
+        .then(function(res) {
+            Api.saveAuth(res.data.token, {
+                userId: res.data.userId,
+                username: res.data.username,
+                realName: res.data.realName,
+                role: res.data.role
+            });
+            Utils.showToast('登录成功！', 'success');
+
+            // Check for redirect
+            var params = new URLSearchParams(window.location.search);
+            var redirect = params.get('redirect');
+            if (redirect) {
+                window.location.href = redirect;
+            } else if (res.data.role === 'ADMIN') {
+                window.location.href = '/pages/admin/dashboard.html';
+            } else {
+                window.location.href = '/index.html';
+            }
+        })
+        .catch(function(err) {
+            Utils.showToast(err.message || '登录失败', 'error');
+            btn.disabled = false;
+            btn.textContent = '登 录';
+        });
+});
+</script>
+</body>
+</html>

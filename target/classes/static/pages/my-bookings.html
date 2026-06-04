@@ -1,0 +1,149 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>我的预约 - 自习室预约系统</title>
+    <link rel="stylesheet" href="/css/common.css">
+    <link rel="stylesheet" href="/css/main.css">
+</head>
+<body>
+
+<div data-navbar></div>
+
+<div class="container">
+    <h1 class="mb-3">📋 我的预约</h1>
+
+    <!-- Filter tabs -->
+    <div class="tabs mb-3" id="statusTabs">
+        <button class="tab active" data-status="">全部</button>
+        <button class="tab" data-status="CONFIRMED">已确认</button>
+        <button class="tab" data-status="CHECKED_IN">已签到</button>
+        <button class="tab" data-status="COMPLETED">已完成</button>
+        <button class="tab" data-status="CANCELLED">已取消</button>
+    </div>
+
+    <!-- Booking list -->
+    <div id="bookingList">
+        <div class="loading">加载预约列表...</div>
+    </div>
+
+    <!-- Pagination -->
+    <div id="pagination"></div>
+</div>
+
+<script src="/js/api.js"></script>
+<script src="/js/utils.js"></script>
+<script>
+(function() {
+    'use strict';
+
+    Api.requireAuth();
+
+    var currentPage = 1;
+    var currentStatus = '';
+    var pageSize = 10;
+
+    // Tab switching
+    document.getElementById('statusTabs').addEventListener('click', function(e) {
+        if (e.target.classList.contains('tab')) {
+            document.querySelectorAll('#statusTabs .tab').forEach(function(t) { t.classList.remove('active'); });
+            e.target.classList.add('active');
+            currentStatus = e.target.dataset.status;
+            currentPage = 1;
+            loadBookings();
+        }
+    });
+
+    function loadBookings() {
+        var url = '/api/bookings/my?page=' + currentPage + '&size=' + pageSize;
+        if (currentStatus) url += '&status=' + currentStatus;
+
+        Api.get(url)
+            .then(function(res) {
+                renderBookings(res.data);
+                var totalPages = Math.ceil(res.total / pageSize);
+                Utils.renderPagination(
+                    document.getElementById('pagination'),
+                    currentPage,
+                    totalPages,
+                    function(p) { currentPage = p; loadBookings(); }
+                );
+            })
+            .catch(function(err) {
+                document.getElementById('bookingList').innerHTML =
+                    '<div class="empty-state"><p>加载失败: ' + Utils.escapeHtml(err.message) + '</p></div>';
+            });
+    }
+
+    function renderBookings(bookings) {
+        var container = document.getElementById('bookingList');
+
+        if (!bookings || bookings.length === 0) {
+            container.innerHTML = '<div class="empty-state"><div class="icon">📭</div><p>暂无预约记录</p></div>';
+            return;
+        }
+
+        var today = Utils.todayStr();
+
+        container.innerHTML = bookings.map(function(b) {
+            var canCheckIn = b.status === 'CONFIRMED' && b.bookingDate === today;
+            var canCancel = (b.status === 'CONFIRMED' || b.status === 'CHECKED_IN') && b.bookingDate >= today;
+
+            var actionsHtml = '';
+            if (canCheckIn) {
+                actionsHtml += '<button class="btn btn-success btn-sm" onclick="doCheckIn(' + b.id + ')">✅ 签到</button>';
+            }
+            if (canCancel) {
+                actionsHtml += '<button class="btn btn-danger btn-sm" onclick="doCancel(' + b.id + ')">❌ 取消</button>';
+            }
+
+            return '<div class="booking-card">' +
+                '<div class="booking-header">' +
+                '  <strong>' + Utils.escapeHtml(b.roomName) + ' - ' + Utils.escapeHtml(b.seatNumber) + '</strong>' +
+                '  ' + Utils.statusBadge(b.status) +
+                '</div>' +
+                '<div class="booking-body">' +
+                '  <div>📅 日期: <strong>' + b.bookingDate + '</strong></div>' +
+                '  <div>⏰ 时段: <strong>' + Utils.escapeHtml(b.slotName) + ' (' + b.startTime + '-' + b.endTime + ')</strong></div>' +
+                '  <div>📝 创建: ' + Utils.formatDateTime(b.createTime) + '</div>' +
+                (b.checkInTime ? '<div>✅ 签到: ' + Utils.formatDateTime(b.checkInTime) + '</div>' : '') +
+                (b.cancelTime ? '<div>❌ 取消: ' + Utils.formatDateTime(b.cancelTime) + '</div>' : '') +
+                '</div>' +
+                (actionsHtml ? '<div class="booking-actions">' + actionsHtml + '</div>' : '') +
+                '</div>';
+        }).join('');
+    }
+
+    window.doCheckIn = function(id) {
+        Utils.showModal('确认签到', '<p>确认签到该预约？</p>', function() {
+            Api.put('/api/bookings/' + id + '/checkin')
+                .then(function() {
+                    Utils.showToast('签到成功！', 'success');
+                    loadBookings();
+                })
+                .catch(function(err) {
+                    Utils.showToast(err.message || '签到失败', 'error');
+                });
+        });
+    };
+
+    window.doCancel = function(id) {
+        Utils.showModal('确认取消', '<p>确定要取消该预约吗？取消后不可恢复。</p>', function() {
+            Api.put('/api/bookings/' + id + '/cancel')
+                .then(function() {
+                    Utils.showToast('已取消预约', 'success');
+                    loadBookings();
+                })
+                .catch(function(err) {
+                    Utils.showToast(err.message || '取消失败', 'error');
+                });
+        });
+    };
+
+    // Initialize
+    loadBookings();
+})();
+</script>
+</body>
+</html>

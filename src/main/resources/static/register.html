@@ -1,0 +1,89 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>注册 - 自习室预约系统</title>
+    <link rel="stylesheet" href="/css/common.css">
+</head>
+<body class="auth-page">
+
+<div class="auth-card">
+    <h2>📝 创建新账户</h2>
+    <p class="text-center" style="color:var(--gray-600);margin-bottom:24px;">注册后即可预约自习室座位</p>
+
+    <form id="registerForm">
+        <div class="form-group">
+            <label class="form-label" for="username">用户名 *</label>
+            <input type="text" id="username" class="form-control" placeholder="3-50个字符" required minlength="3">
+        </div>
+        <div class="form-group">
+            <label class="form-label" for="password">密码 *</label>
+            <input type="password" id="password" class="form-control" placeholder="至少6个字符" required minlength="6">
+        </div>
+        <div class="form-group">
+            <label class="form-label" for="confirmPassword">确认密码 *</label>
+            <input type="password" id="confirmPassword" class="form-control" placeholder="再次输入密码" required>
+        </div>
+        <div class="form-group">
+            <label class="form-label" for="realName">真实姓名</label>
+            <input type="text" id="realName" class="form-control" placeholder="选填">
+        </div>
+        <div class="form-group">
+            <label class="form-label" for="phone">手机号</label>
+            <input type="tel" id="phone" class="form-control" placeholder="选填">
+        </div>
+        <div class="form-group">
+            <label class="form-label" for="email">邮箱</label>
+            <input type="email" id="email" class="form-control" placeholder="选填">
+        </div>
+        <button type="submit" class="btn btn-primary w-full btn-lg" id="registerBtn">注 册</button>
+    </form>
+
+    <div class="form-footer">
+        已有账号？<a href="/login.html">立即登录</a>
+    </div>
+</div>
+
+<script src="/js/api.js"></script>
+<script src="/js/utils.js"></script>
+<script>
+document.getElementById('registerForm').addEventListener('submit', function(e) {
+    e.preventDefault();
+
+    var password = document.getElementById('password').value;
+    var confirm = document.getElementById('confirmPassword').value;
+
+    if (password !== confirm) {
+        Utils.showToast('两次密码输入不一致', 'warning');
+        return;
+    }
+
+    var data = {
+        username: document.getElementById('username').value.trim(),
+        password: password,
+        realName: document.getElementById('realName').value.trim(),
+        phone: document.getElementById('phone').value.trim(),
+        email: document.getElementById('email').value.trim()
+    };
+
+    var btn = document.getElementById('registerBtn');
+    btn.disabled = true;
+    btn.textContent = '注册中...';
+
+    Api.post('/api/auth/register', data)
+        .then(function() {
+            Utils.showToast('注册成功，请登录！', 'success');
+            setTimeout(function() {
+                window.location.href = '/login.html';
+            }, 1000);
+        })
+        .catch(function(err) {
+            Utils.showToast(err.message || '注册失败', 'error');
+            btn.disabled = false;
+            btn.textContent = '注 册';
+        });
+});
+</script>
+</body>
+</html>
