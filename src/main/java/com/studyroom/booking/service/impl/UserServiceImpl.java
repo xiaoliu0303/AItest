@@ -89,6 +89,31 @@ public class UserServiceImpl implements UserService {
     }
 
     @Override
+    public User createUser(User user) {
+        // 检查用户名是否已存在
+        User existing = findByUsername(user.getUsername());
+        if (existing != null) {
+            throw new BusinessException(400, "Username already exists");
+        }
+
+        // 加密密码
+        user.setPassword(passwordEncoder.encode(user.getPassword()));
+
+        // 如未指定角色则默认为普通用户
+        if (!StringUtils.hasText(user.getRole())) {
+            user.setRole("USER");
+        }
+
+        // 如未指定状态则默认启用
+        if (user.getStatus() == null) {
+            user.setStatus(1);
+        }
+
+        userMapper.insert(user);
+        return user;
+    }
+
+    @Override
     public Page<User> listUsers(int page, int size) {
         Page<User> pageParam = new Page<>(page, size);
         LambdaQueryWrapper<User> wrapper = new LambdaQueryWrapper<>();

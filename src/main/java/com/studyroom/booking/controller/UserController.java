@@ -69,6 +69,20 @@ public class UserController {
         return PageResult.success(result.getRecords(), result.getTotal(), page, size);
     }
 
+    /** 创建用户 */
+    @PostMapping("/users")
+    public Result<User> createUser(@RequestBody User user) {
+        User created = userService.createUser(user);
+        return Result.success(created);
+    }
+
+    /** 获取单个用户 */
+    @GetMapping("/users/{id}")
+    public Result<User> getUser(@PathVariable Long id) {
+        User user = userService.getById(id);
+        return Result.success(user);
+    }
+
     /** 更新用户 */
     @PutMapping("/users/{id}")
     public Result<Void> updateUser(@PathVariable Long id, @RequestBody User user) {

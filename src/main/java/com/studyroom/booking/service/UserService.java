@@ -22,6 +22,9 @@ public interface UserService {
     /** 管理员查询用户列表 */
     Page<User> listUsers(int page, int size);
 
+    /** 管理员创建用户 */
+    User createUser(User user);
+
     /** 更新用户信息 */
     void updateUser(User user);
 
